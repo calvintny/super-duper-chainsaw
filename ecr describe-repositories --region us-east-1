@@ -1,0 +1,16 @@
+{
+    "Organization": {
+        "Id": "o-xg0637w95p",
+        "Arn": "arn:aws:organizations::681340205815:organization/o-xg0637w95p",
+        "FeatureSet": "ALL",
+        "MasterAccountArn": "arn:aws:organizations::681340205815:account/o-xg0637w95p/681340205815",
+        "MasterAccountId": "681340205815",
+        "MasterAccountEmail": "calvin.antony32@gmail.com",
+        "AvailablePolicyTypes": [
+            {
+                "Type": "SERVICE_CONTROL_POLICY",
+                "Status": "ENABLED"
+            }
+        ]
+    }
+}
