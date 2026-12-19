@@ -25,7 +25,7 @@ jobs:
       - name: Run Tests
         run: uv run pytest
       - name: Build Image
-        run: docker build --provenance=false --sbom=false  -t "$IMAGE_NAME:${GITHUB_SHA::7}"
+        run: docker build --provenance=false --sbom=false  -t "$IMAGE_NAME:${GITHUB_SHA::7}" .
       - name: Health Check
         run: |
               docker run -d --name resto-1 -p 8000:8000 "$IMAGE_NAME:${GITHUB_SHA::7}"
