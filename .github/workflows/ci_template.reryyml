@@ -1,0 +1,61 @@
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  build-test-push:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write      # lets the job get a short-lived OIDC token for AWS
+    env:
+      IMAGE_NAME: hr-ops-api   # must match your ECR repository name
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests (LLM mocked)
+        run: pytest -q
+
+      - name: Build image
+        run: docker build --provenance=false --sbom=false -t "$IMAGE_NAME:${GITHUB_SHA::7}" .
+
+      - name: Container health check
+        run: |
+          # add -e YOUR_LLM_KEY=dummy if the app refuses to start without it
+          docker run -d --name app -p 8000:8000 "$IMAGE_NAME:${GITHUB_SHA::7}"
+          for i in $(seq 1 15); do
+            if curl -fs http://localhost:8000/health; then echo " healthy"; exit 0; fi
+            sleep 2
+          done
+          echo "health check failed"; docker logs app; exit 1
+
+      # --- everything below runs only after a merge to main ---
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Log in to ECR, tag and push
+        if: github.event_name == 'push'
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          TAG="${GITHUB_SHA::7}"
+          docker tag "$IMAGE_NAME:$TAG" "$REGISTRY/$IMAGE_NAME:$TAG"
+          docker push "$REGISTRY/$IMAGE_NAME:$TAG"
+          echo "Pushed \`$REGISTRY/$IMAGE_NAME:$TAG\`" >> "$GITHUB_STEP_SUMMARY"

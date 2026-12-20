@@ -39,5 +39,22 @@ jobs:
               echo "Health check failed";
               exit 1;
               docker logs resto-1;
+              
+      - name: Configure AWS credentials (OIDC)
+        if: github.event_name == 'push'
+        uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Log in to ECR, tag and push
+        if: github.event_name == 'push'
+        run: |
+          ACCOUNT_ID=$(aws sts get-caller-identity --query Account --output text)
+          REGISTRY="$ACCOUNT_ID.dkr.ecr.$AWS_REGION.amazonaws.com"
+          aws ecr get-login-password | docker login --username AWS --password-stdin "$REGISTRY"
+          TAG="${GITHUB_SHA::7}"
+          docker tag "$IMAGE_NAME:$TAG" "$REGISTRY/$IMAGE_NAME:$TAG"
+          docker push "$REGISTRY/$IMAGE_NAME:$TAG"
+          echo "Pushed \`$REGISTRY/$IMAGE_NAME:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
 
